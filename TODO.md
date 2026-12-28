@@ -26,3 +26,9 @@
         - [ ] 100 %
     - [ ] Ambilight
     - [ ] Quit
+
+- [ ] Ask the user the bulb Ip
+    - [ ] Set up a input
+    - [ ] put a link in the text to tell the user how to do so
+
+- [ ] Put every setting (ip, etc...) in a config file
