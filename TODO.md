@@ -1,0 +1,28 @@
+- [ ] Add every item in the list (don't need a real func behind it)
+    - [ ] Toggle
+    - [ ] On
+    - [ ] Off
+    - [ ] -- Separator --
+    - [ ] Color >
+        - [ ] Red
+        - [ ] Orange
+        - [ ] Yellow
+        - [ ] Green
+        - [ ] Cyan
+        - [ ] Blue
+        - [ ] Purple
+        - [ ] Pink
+        - [ ] White
+        - [ ] -- Separator --
+        - [ ] Warm 2700K
+        - [ ] Natural 4000K
+        - [ ] Cool 6500K
+        - [ ] Custom...
+    - [ ] Brightness >
+        - [ ] 10 %
+        - [ ] 25 %
+        - [ ] 50 %
+        - [ ] 75 %
+        - [ ] 100 %
+    - [ ] Ambilight
+    - [ ] Quit
