@@ -30,6 +30,7 @@ impl BulbController {
 
     fn turn(&self, on: bool) {
         self.is_on.set(on);
+        self.send("turn", &format!(r#"{{"value":{}}}"#, on as u8));
         println!("turn: {on}");
     }
 
@@ -38,6 +39,7 @@ impl BulbController {
     }
 
     fn set_brightness(&self, percent: u8) {
+        self.send("brightness", &format!(r#"{{"value":{}}}"#, percent));
         println!("brightness: {percent}");
     }
 
@@ -93,6 +95,16 @@ define_class!(
             self.ivars().set_brightness(BRIGHTNESS[sender.tag() as usize]);
             println!("brightness tag: {}", sender.tag())
         }
+
+        #[unsafe(method(turnOn:))]
+        fn turn_on(&self, _sender: &NSMenuItem) {
+            self.ivars().turn(true);
+        }
+
+        #[unsafe(method(turnOff:))]
+        fn turn_off(&self, _sender: &NSMenuItem) {
+            self.ivars().turn(false);
+        }
     }
 
     unsafe impl NSObjectProtocol for MenuHandler {}
@@ -125,8 +137,8 @@ fn main() {
 
     let items = [
         ("Toggle", Some(sel!(Hello:)), true),
-        ("On", Some(sel!(Hello:)), true),
-        ("Off", Some(sel!(Hello:)), true),
+        ("On", Some(sel!(turnOn:)), true),
+        ("Off", Some(sel!(turnOff:)), true),
         ("Color", None, false),
         ("Brightness", None, false),
         ("Ambilight", Some(sel!(Hello:)), true),
