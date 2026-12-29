@@ -1,34 +1,50 @@
-- [ ] Add every item in the list (don't need a real func behind it)
-    - [ ] Toggle
-    - [ ] On
-    - [ ] Off
-    - [ ] -- Separator --
-    - [ ] Color >
-        - [ ] Red
-        - [ ] Orange
-        - [ ] Yellow
-        - [ ] Green
-        - [ ] Cyan
-        - [ ] Blue
-        - [ ] Purple
-        - [ ] Pink
-        - [ ] White
-        - [ ] -- Separator --
-        - [ ] Warm 2700K
-        - [ ] Natural 4000K
-        - [ ] Cool 6500K
-        - [ ] Custom...
-    - [ ] Brightness >
-        - [ ] 10 %
-        - [ ] 25 %
-        - [ ] 50 %
-        - [ ] 75 %
-        - [ ] 100 %
-    - [ ] Ambilight
-    - [ ] Quit
+- [x] Add every item in the list (don't need a real func behind it)
+    - [x] Toggle
+    - [x] On
+    - [x] Off
+    - [x] -- Separator --
+    - [x] Color >
+        - [x] Red
+        - [x] Orange
+        - [x] Yellow
+        - [x] Green
+        - [x] Cyan
+        - [x] Blue
+        - [x] Purple
+        - [x] Pink
+        - [x] White
+        - [x] -- Separator --
+        - [x] Warm 2700K
+        - [x] Natural 4000K
+        - [x] Cool 6500K
+        - [x] Custom...
+    - [x] Brightness >
+        - [x] 10 %
+        - [x] 25 %
+        - [x] 50 %
+        - [x] 75 %
+        - [x] 100 %
+    - [x] Ambilight
+    - [x] Quit
+
+- [ ] Write all network func
+    - [ ] send
+    - [ ] on
+    - [ ] off
+    - [ ] toggle
+    - [ ] send rgb
+    - [ ] set brightness
 
 - [ ] Ask the user the bulb Ip
     - [ ] Set up a input
     - [ ] put a link in the text to tell the user how to do so
 
 - [ ] Put every setting (ip, etc...) in a config file
+
+---
+
+## Readme
+
+Sources: 
+
+- https://www.peterarsenault.industries/posts/macos-status-bar-apps/part01/
