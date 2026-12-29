@@ -1,5 +1,9 @@
-use std::cell::Cell;
-use std::net::UdpSocket;
+use std::env;
+use std::io::prelude::*;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::path::PathBuf;
+use std::{cell::Cell, time::Duration};
+use std::{fs, fs::File};
 
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, define_class, msg_send, rc::Retained, sel};
 use objc2_app_kit::{
@@ -7,6 +11,10 @@ use objc2_app_kit::{
     NSVariableStatusItemLength,
 };
 use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
+
+use inputbox::InputBox;
+
+use socket2::{Domain, Protocol, SockAddr, Socket, Type};
 
 struct BulbController {
     ip: String,
@@ -22,6 +30,35 @@ impl BulbController {
             socket,
             is_on: Cell::new(false),
         }
+    }
+
+    fn discover() -> Option<String> {
+        let receiver = UdpSocket::bind("0.0.0.0:4002").ok()?;
+        receiver
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .ok()?;
+
+        let wifi_ip: Ipv4Addr = if_addrs::get_if_addrs()
+            .ok()?
+            .into_iter()
+            .find_map(|iface| match iface.ip() {
+                IpAddr::V4(v4) if iface.name == "en0" => Some(v4),
+                _ => None,
+            })?;
+
+        let sender = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).ok()?;
+        sender.set_multicast_if_v4(&wifi_ip).ok()?;
+
+        let dest: SockAddr = SocketAddr::from(([239, 255, 255, 250], 4001)).into();
+        let scan = br#"{"msg":{"cmd":"scan","data":{"account_topic":"reserve"}}}"#;
+        sender.send_to(scan, &dest).ok()?;
+
+        let mut buf = [0u8; 4096];
+        let (n, _) = receiver.recv_from(&mut buf).ok()?;
+
+        let reply: serde_json::Value = serde_json::from_slice(&buf[..n]).ok()?;
+        println!("{}", reply);
+        reply["msg"]["data"]["ip"].as_str().map(String::from)
     }
 
     fn send(&self, cmd: &str, data: &str) {
@@ -130,10 +167,46 @@ impl MenuHandler {
     }
 }
 
+fn ask_ip() -> Option<String> {
+    let input = InputBox::new()
+        .title("Please enter the Govee light's IP")
+        .prompt("Example: 192.168.1.246");
+    let text = input.show().ok()??;
+    let text = text.trim();
+    text.parse::<std::net::Ipv4Addr>().ok()?;
+    Some(text.to_string())
+}
+
 fn main() {
     let mtm = MainThreadMarker::new().unwrap();
 
-    let handler = MenuHandler::new(BulbController::new("192.168.1.246".into()));
+    let home = env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let config_path = home.join(".govee.conf");
+
+    let cached_ip = fs::read_to_string(&config_path)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| s.parse::<Ipv4Addr>().is_ok());
+
+    let (ip, from_cache) = match cached_ip {
+        Some(ip) => (ip, true),
+        None => {
+            let ip: String = BulbController::discover()
+                .or_else(ask_ip)
+                .unwrap_or_else(|| "192.168.1.50".into());
+            (ip, false)
+        }
+    };
+
+    if !from_cache
+        && let Err(e) = File::create(&config_path).and_then(|mut f| f.write_all(ip.as_bytes()))
+    {
+        eprintln!("warning: could not write {}: {e}", config_path.display());
+    }
+
+    let handler = MenuHandler::new(BulbController::new(ip));
 
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);

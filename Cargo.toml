@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+if-addrs = "0.16.0"
+inputbox = "0.1.5"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", features = ["NSApplication", "NSStatusBar", "NSStatusItem", "NSMenu", "NSMenuItem", "NSButton"] }
 objc2-foundation = "0.3.2"
+serde_json = "1.0.157"
+socket2 = "0.6.7"

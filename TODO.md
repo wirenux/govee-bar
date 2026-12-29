@@ -35,11 +35,13 @@
     - [x] send rgb
     - [x] set brightness
 
-- [ ] Ask the user the bulb Ip
-    - [ ] Set up a input
-    - [ ] put a link in the text to tell the user how to do so
+- [x] Setup a discover func
+    - [ ] ask the user before to do a wifi scan (with rfd (Yes, No)). If no (or fail) ask for ip
 
-- [ ] Put every setting (ip, etc...) in a config file
+- [x] Ask the user the bulb Ip
+    - [x] Set up a input
+
+- [x] Put ip in a config file
 
 ---
 
