@@ -43,7 +43,7 @@
 
 - [x] Put ip in a config file
 
-- [ ] Title update based on the lamp state
+- [x] Title update based on the lamp state
 
 ---
 

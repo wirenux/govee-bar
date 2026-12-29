@@ -5,16 +5,30 @@ use std::path::PathBuf;
 use std::{cell::Cell, time::Duration};
 use std::{fs, fs::File};
 
+use socket2::{Domain, Protocol, SockAddr, Socket, Type};
+
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, define_class, msg_send, rc::Retained, sel};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSMenu, NSMenuItem, NSStatusBar,
-    NSVariableStatusItemLength,
+    NSStatusBarButton, NSVariableStatusItemLength,
 };
 use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
 
 use inputbox::InputBox;
 
-use socket2::{Domain, Protocol, SockAddr, Socket, Type};
+const COLORS: [(u8, u8, u8); 9] = [
+    (255, 0, 0),     // 0 Red
+    (255, 128, 0),   // 1 Orange
+    (255, 255, 0),   // 2 Yellow
+    (0, 255, 0),     // 3 Green
+    (0, 255, 255),   // 4 Cyan
+    (0, 0, 255),     // 5 Blue
+    (128, 0, 255),   // 6 Purple
+    (255, 0, 128),   // 7 Pink
+    (255, 255, 255), // 8 White
+];
+const KELVINS: [u32; 3] = [2700, 4000, 6500]; // tags 9..=11
+const BRIGHTNESS: [u8; 5] = [10, 25, 50, 75, 100]; // tags 0..=4
 
 struct BulbController {
     ip: String,
@@ -76,10 +90,6 @@ impl BulbController {
         self.send("turn", &format!(r#"{{"value":{}}}"#, on as u8));
     }
 
-    fn toggle(&self) {
-        self.turn(!self.is_on.get());
-    }
-
     fn set_brightness(&self, percent: u8) {
         self.send("brightness", &format!(r#"{{"value":{}}}"#, percent));
     }
@@ -99,23 +109,14 @@ impl BulbController {
     }
 }
 
-const COLORS: [(u8, u8, u8); 9] = [
-    (255, 0, 0),     // 0 Red
-    (255, 128, 0),   // 1 Orange
-    (255, 255, 0),   // 2 Yellow
-    (0, 255, 0),     // 3 Green
-    (0, 255, 255),   // 4 Cyan
-    (0, 0, 255),     // 5 Blue
-    (128, 0, 255),   // 6 Purple
-    (255, 0, 128),   // 7 Pink
-    (255, 255, 255), // 8 White
-];
-const KELVINS: [u32; 3] = [2700, 4000, 6500]; // tags 9..=11
-const BRIGHTNESS: [u8; 5] = [10, 25, 50, 75, 100]; // tags 0..=4
+struct Ivars {
+    bulb: BulbController,
+    button: Retained<NSStatusBarButton>,
+}
 
 define_class!(
     #[unsafe(super(NSObject))]
-    #[ivars = BulbController]
+    #[ivars = Ivars]
     struct MenuHandler;
 
     impl MenuHandler {
@@ -126,34 +127,41 @@ define_class!(
 
         #[unsafe(method(setColor:))]
         fn set_color(&self, sender: &NSMenuItem) {
+            self.ensure_on();
             match sender.tag() {
                 0..=8 => {
                     let (r, g, b) = COLORS[sender.tag() as usize];
-                    self.ivars().set_color(r, g, b);
+                    self.ivars().bulb.set_color(r, g, b);
                 }
-                9..=11 => self.ivars().set_temp(KELVINS[(sender.tag() - 9) as usize]),
-                _ => println!("custom color not implemented yet")
+                9..=11 => self
+                    .ivars()
+                    .bulb
+                    .set_temp(KELVINS[(sender.tag() - 9) as usize]),
+                _ => println!("custom color not implemented yet"),
             }
         }
 
         #[unsafe(method(setBrightness:))]
         fn set_brightness(&self, sender: &NSMenuItem) {
-            self.ivars().set_brightness(BRIGHTNESS[sender.tag() as usize]);
+            self.ensure_on();
+            self.ivars()
+                .bulb
+                .set_brightness(BRIGHTNESS[sender.tag() as usize]);
         }
 
         #[unsafe(method(turnOn:))]
         fn turn_on(&self, _sender: &NSMenuItem) {
-            self.ivars().turn(true);
+            self.power(true);
         }
 
         #[unsafe(method(turnOff:))]
         fn turn_off(&self, _sender: &NSMenuItem) {
-            self.ivars().turn(false);
+            self.power(false);
         }
 
         #[unsafe(method(toggle:))]
         fn toggle(&self, _sender: &NSMenuItem) {
-            self.ivars().toggle();
+            self.power(!self.ivars().bulb.is_on.get());
         }
     }
 
@@ -161,9 +169,22 @@ define_class!(
 );
 
 impl MenuHandler {
-    fn new(bulb: BulbController) -> Retained<Self> {
-        let this = Self::alloc().set_ivars(bulb);
+    fn new(bulb: BulbController, button: Retained<NSStatusBarButton>) -> Retained<Self> {
+        let this = Self::alloc().set_ivars(Ivars { bulb, button });
         unsafe { msg_send![super(this), init] }
+    }
+
+    fn power(&self, on: bool) {
+        self.ivars().bulb.turn(on);
+        self.ivars()
+            .button
+            .setTitle(&NSString::from_str(if on { "💡" } else { "🌑" }));
+    }
+
+    fn ensure_on(&self) {
+        if !self.ivars().bulb.is_on.get() {
+            self.power(true);
+        }
     }
 }
 
@@ -206,8 +227,6 @@ fn main() {
         eprintln!("warning: could not write {}: {e}", config_path.display());
     }
 
-    let handler = MenuHandler::new(BulbController::new(ip));
-
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
 
@@ -215,7 +234,9 @@ fn main() {
     let item = status_bar.statusItemWithLength(NSVariableStatusItemLength);
 
     let button = item.button(mtm).unwrap();
-    button.setTitle(&NSString::from_str("💡"));
+    button.setTitle(&NSString::from_str("🌑"));
+
+    let handler = MenuHandler::new(BulbController::new(ip), button.clone());
 
     let menu = NSMenu::new(mtm);
     let color_sub_menu = NSMenu::new(mtm);
