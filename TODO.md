@@ -45,6 +45,10 @@
 
 ## Readme
 
+you need to enable wifi for the light in the govee app + computer need to be on same wifi as the light
+
+buble listen on port `4003`
+
 Sources: 
 
 - https://www.peterarsenault.industries/posts/macos-status-bar-apps/part01/

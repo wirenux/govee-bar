@@ -24,10 +24,45 @@ impl BulbController {
         }
     }
 
-    pub fn set_color(&self, r: u8, g: u8, b: u8) {
+    fn send(&self, cmd: &str, data: &str) {
+        println!(r#"{{"msg":{{"cmd":"{cmd}","data":{data}}}}}"#);
+    }
+
+    fn turn(&self, on: bool) {
+        self.is_on.set(on);
+        println!("turn: {on}");
+    }
+
+    fn toggle(&self) {
+        self.turn(!self.is_on.get());
+    }
+
+    fn set_brightness(&self, percent: u8) {
+        println!("brightness: {percent}");
+    }
+
+    fn set_color(&self, r: u8, g: u8, b: u8) {
         println!("r: {r}, g: {g}, b:{b}");
     }
+
+    fn set_temp(&self, k: u32) {
+        println!("k: {k}");
+    }
 }
+
+const COLORS: [(u8, u8, u8); 9] = [
+    (255, 0, 0),     // 0 Red
+    (255, 128, 0),   // 1 Orange
+    (255, 255, 0),   // 2 Yellow
+    (0, 255, 0),     // 3 Green
+    (0, 255, 255),   // 4 Cyan
+    (0, 0, 255),     // 5 Blue
+    (128, 0, 255),   // 6 Purple
+    (255, 0, 128),   // 7 Pink
+    (255, 255, 255), // 8 White
+];
+const KELVINS: [u32; 3] = [2700, 4000, 6500]; // tags 9..=11
+const BRIGHTNESS: [u8; 5] = [10, 25, 50, 75, 100]; // tags 0..=4
 
 define_class!(
     #[unsafe(super(NSObject))]
@@ -43,15 +78,19 @@ define_class!(
         #[unsafe(method(setColor:))]
         fn set_color(&self, sender: &NSMenuItem) {
             match sender.tag() {
-                0 => self.ivars().set_color(255, 0, 0),
-                1 => self.ivars().set_color(0, 255, 0),
-                _ => println!("unknown color tag"),
+                0..=8 => {
+                    let (r, g, b) = COLORS[sender.tag() as usize];
+                    self.ivars().set_color(r, g, b);
+                }
+                9..=11 => self.ivars().set_temp(KELVINS[(sender.tag() - 9) as usize]),
+                _ => println!("custom color not implemented yet")
             }
             println!("color tag: {}", sender.tag())
         }
 
         #[unsafe(method(setBrightness:))]
         fn set_brightness(&self, sender: &NSMenuItem) {
+            self.ivars().set_brightness(BRIGHTNESS[sender.tag() as usize]);
             println!("brightness tag: {}", sender.tag())
         }
     }
@@ -145,7 +184,7 @@ fn main() {
             child.setTag(tag);
         }
 
-        if name == "White" {
+        if matches!(name, "White" | "Cool 6500K") {
             color_sub_menu.addItem(&NSMenuItem::separatorItem(mtm));
         }
     }
