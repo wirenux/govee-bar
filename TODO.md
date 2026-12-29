@@ -45,6 +45,8 @@
 
 - [x] Title update based on the lamp state
 
+- [ ] Ambilight
+
 ---
 
 ## Readme
