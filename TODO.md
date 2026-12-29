@@ -52,3 +52,4 @@ buble listen on port `4003`
 Sources: 
 
 - https://www.peterarsenault.industries/posts/macos-status-bar-apps/part01/
+- https://oneuptime.com/blog/post/2026-03-20-udp-broadcast-rust-ipv4/view
