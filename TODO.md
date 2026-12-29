@@ -27,13 +27,13 @@
     - [x] Ambilight
     - [x] Quit
 
-- [ ] Write all network func
-    - [ ] send
-    - [ ] on
-    - [ ] off
-    - [ ] toggle
-    - [ ] send rgb
-    - [ ] set brightness
+- [x] Write all network func
+    - [x] send
+    - [x] on
+    - [x] off
+    - [x] toggle
+    - [x] send rgb
+    - [x] set brightness
 
 - [ ] Ask the user the bulb Ip
     - [ ] Set up a input

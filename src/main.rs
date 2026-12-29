@@ -25,13 +25,18 @@ impl BulbController {
     }
 
     fn send(&self, cmd: &str, data: &str) {
-        println!(r#"{{"msg":{{"cmd":"{cmd}","data":{data}}}}}"#);
+        let msg = format!(r#"{{"msg":{{"cmd":"{cmd}","data":{data}}}}}"#);
+        if let Err(e) = self
+            .socket
+            .send_to(msg.as_bytes(), (self.ip.as_str(), 4003))
+        {
+            eprintln!("error: {e}")
+        }
     }
 
     fn turn(&self, on: bool) {
         self.is_on.set(on);
         self.send("turn", &format!(r#"{{"value":{}}}"#, on as u8));
-        println!("turn: {on}");
     }
 
     fn toggle(&self) {
@@ -40,15 +45,20 @@ impl BulbController {
 
     fn set_brightness(&self, percent: u8) {
         self.send("brightness", &format!(r#"{{"value":{}}}"#, percent));
-        println!("brightness: {percent}");
     }
 
     fn set_color(&self, r: u8, g: u8, b: u8) {
-        println!("r: {r}, g: {g}, b:{b}");
+        self.send(
+            "colorwc",
+            &format!(r#"{{"color":{{"r":{r},"g":{g},"b":{b}}},"colorTemInKelvin":0}}"#),
+        );
     }
 
     fn set_temp(&self, k: u32) {
-        println!("k: {k}");
+        self.send(
+            "colorwc",
+            &format!(r#"{{"color":{{"r":255,"g":255,"b":255}},"colorTemInKelvin":{k}}}"#),
+        );
     }
 }
 
@@ -87,13 +97,11 @@ define_class!(
                 9..=11 => self.ivars().set_temp(KELVINS[(sender.tag() - 9) as usize]),
                 _ => println!("custom color not implemented yet")
             }
-            println!("color tag: {}", sender.tag())
         }
 
         #[unsafe(method(setBrightness:))]
         fn set_brightness(&self, sender: &NSMenuItem) {
             self.ivars().set_brightness(BRIGHTNESS[sender.tag() as usize]);
-            println!("brightness tag: {}", sender.tag())
         }
 
         #[unsafe(method(turnOn:))]
@@ -104,6 +112,11 @@ define_class!(
         #[unsafe(method(turnOff:))]
         fn turn_off(&self, _sender: &NSMenuItem) {
             self.ivars().turn(false);
+        }
+
+        #[unsafe(method(toggle:))]
+        fn toggle(&self, _sender: &NSMenuItem) {
+            self.ivars().toggle();
         }
     }
 
@@ -120,7 +133,7 @@ impl MenuHandler {
 fn main() {
     let mtm = MainThreadMarker::new().unwrap();
 
-    let handler = MenuHandler::new(BulbController::new("0.0.0.0".into()));
+    let handler = MenuHandler::new(BulbController::new("192.168.1.246".into()));
 
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
@@ -136,7 +149,7 @@ fn main() {
     let brightness_sub_menu = NSMenu::new(mtm);
 
     let items = [
-        ("Toggle", Some(sel!(Hello:)), true),
+        ("Toggle", Some(sel!(toggle:)), true),
         ("On", Some(sel!(turnOn:)), true),
         ("Off", Some(sel!(turnOff:)), true),
         ("Color", None, false),
