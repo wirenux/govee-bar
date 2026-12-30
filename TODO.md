@@ -36,7 +36,7 @@
     - [x] set brightness
 
 - [x] Setup a discover func
-    - [ ] ask the user before to do a wifi scan (with rfd (Yes, No)). If no (or fail) ask for ip
+    - [x] ask the user before to do a wifi scan (with rfd (Yes, No)). If no (or fail) ask for ip
 
 - [x] Ask the user the bulb Ip
     - [x] Set up a input
@@ -44,6 +44,10 @@
 - [x] Put ip in a config file
 
 - [x] Title update based on the lamp state
+
+- [x] Custom color input
+
+- [x] For every error / warning put a rfd dialog
 
 - [ ] Ambilight
 

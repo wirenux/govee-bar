@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::{cell::Cell, time::Duration};
 use std::{fs, fs::File};
 
+use rfd::{MessageButtons, MessageDialog, MessageDialogResult};
 use socket2::{Domain, Protocol, SockAddr, Socket, Type};
 
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, define_class, msg_send, rc::Retained, sel};
@@ -37,13 +38,13 @@ struct BulbController {
 }
 
 impl BulbController {
-    fn new(ip: String) -> Self {
-        let socket = UdpSocket::bind("0.0.0.0:0").expect("Could not bind UDP socket");
-        Self {
+    fn new(ip: String) -> Result<Self, std::io::Error> {
+        let socket = UdpSocket::bind("0.0.0.0:0")?;
+        Ok(Self {
             ip,
             socket,
             is_on: Cell::new(false),
-        }
+        })
     }
 
     fn discover() -> Option<String> {
@@ -81,7 +82,7 @@ impl BulbController {
             .socket
             .send_to(msg.as_bytes(), (self.ip.as_str(), 4003))
         {
-            eprintln!("error: {e}")
+            rfd_warning(format!("Error: {e}"));
         }
     }
 
@@ -107,6 +108,22 @@ impl BulbController {
             &format!(r#"{{"color":{{"r":255,"g":255,"b":255}},"colorTemInKelvin":{k}}}"#),
         );
     }
+
+    fn parse_color(input: &str) -> Result<(u8, u8, u8), String> {
+        let values: Vec<u8> = input
+            .split(',')
+            .map(|s| {
+                s.trim()
+                    .parse::<u8>()
+                    .map_err(|_| format!("'{}' is not a number between 0 and 255", s.trim()))
+            })
+            .collect::<Result<_, _>>()?;
+
+        match values[..] {
+            [r, g, b] => Ok((r, g, b)),
+            _ => Err("Please enter exactly 3 values, e.g. 255,0,200".into()),
+        }
+    }
 }
 
 struct Ivars {
@@ -127,17 +144,27 @@ define_class!(
 
         #[unsafe(method(setColor:))]
         fn set_color(&self, sender: &NSMenuItem) {
-            self.ensure_on();
             match sender.tag() {
                 0..=8 => {
+                    self.ensure_on();
                     let (r, g, b) = COLORS[sender.tag() as usize];
                     self.ivars().bulb.set_color(r, g, b);
                 }
-                9..=11 => self
-                    .ivars()
-                    .bulb
-                    .set_temp(KELVINS[(sender.tag() - 9) as usize]),
-                _ => println!("custom color not implemented yet"),
+                9..=11 => {
+                    self.ensure_on();
+                    self.ivars().bulb.set_temp(KELVINS[(sender.tag() - 9) as usize]);
+                }
+                _ => {
+                    if let Some(input) = ask_rgb() {
+                        match BulbController::parse_color(&input) {
+                            Ok((r, g, b)) => {
+                                self.ensure_on();
+                                self.ivars().bulb.set_color(r, g, b);
+                            }
+                            Err(e) => rfd_warning(e),
+                        }
+                    }
+                }
             }
         }
 
@@ -191,11 +218,45 @@ impl MenuHandler {
 fn ask_ip() -> Option<String> {
     let input = InputBox::new()
         .title("Please enter the Govee light's IP")
-        .prompt("Example: 192.168.1.246");
+        .prompt("Example: 192.168.1.50");
     let text = input.show().ok()??;
     let text = text.trim();
     text.parse::<std::net::Ipv4Addr>().ok()?;
     Some(text.to_string())
+}
+
+fn ask_rgb() -> Option<String> {
+    let input = InputBox::new()
+        .title("Please enter a RGB value")
+        .prompt("Example: 255,0,200");
+    let text = input.show().ok()??;
+    let text = text.trim();
+    Some(text.to_string())
+}
+
+fn ask_wifi_scan() -> bool {
+    let confirmed = MessageDialog::new()
+        .set_level(rfd::MessageLevel::Info)
+        .set_title(
+            "Do you accept this program to scan your current network to search for Govee light",
+        )
+        .set_buttons(MessageButtons::YesNo)
+        .show();
+
+    match confirmed {
+        MessageDialogResult::Yes => true,
+        MessageDialogResult::No => false,
+        _ => false,
+    }
+}
+
+fn rfd_warning(msg: impl AsRef<str>) {
+    MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("Govee Menu Bar")
+        .set_description(msg.as_ref())
+        .set_buttons(MessageButtons::Ok)
+        .show();
 }
 
 fn main() {
@@ -214,9 +275,15 @@ fn main() {
     let (ip, from_cache) = match cached_ip {
         Some(ip) => (ip, true),
         None => {
-            let ip: String = BulbController::discover()
-                .or_else(ask_ip)
-                .unwrap_or_else(|| "192.168.1.50".into());
+            let ip = if ask_wifi_scan() {
+                BulbController::discover().or_else(ask_ip)
+            } else {
+                ask_ip()
+            }
+            .unwrap_or_else(|| {
+                rfd_warning("No IP provided or found, falling back to 192.168.1.50");
+                "192.168.1.50".into()
+            });
             (ip, false)
         }
     };
@@ -224,7 +291,7 @@ fn main() {
     if !from_cache
         && let Err(e) = File::create(&config_path).and_then(|mut f| f.write_all(ip.as_bytes()))
     {
-        eprintln!("warning: could not write {}: {e}", config_path.display());
+        rfd_warning(format!("Could not write {}: {e}", config_path.display()));
     }
 
     let app = NSApplication::sharedApplication(mtm);
@@ -236,7 +303,14 @@ fn main() {
     let button = item.button(mtm).unwrap();
     button.setTitle(&NSString::from_str("🌑"));
 
-    let handler = MenuHandler::new(BulbController::new(ip), button.clone());
+    let bulb = match BulbController::new(ip) {
+        Ok(b) => b,
+        Err(e) => {
+            rfd_warning(format!("Could not open a UDP socket: {e}"));
+            return;
+        }
+    };
+    let handler = MenuHandler::new(bulb, button.clone());
 
     let menu = NSMenu::new(mtm);
     let color_sub_menu = NSMenu::new(mtm);
