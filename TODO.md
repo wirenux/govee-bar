@@ -49,7 +49,7 @@
 
 - [x] For every error / warning put a rfd dialog
 
-- [ ] Ambilight
+- [x] Ambilight
 
 ---
 
@@ -63,3 +63,7 @@ Sources:
 
 - https://www.peterarsenault.industries/posts/macos-status-bar-apps/part01/
 - https://oneuptime.com/blog/post/2026-03-20-udp-broadcast-rust-ipv4/view
+
+Use of AI:
+
+- understanding how ambilight work

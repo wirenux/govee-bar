@@ -2,7 +2,10 @@ use std::env;
 use std::io::prelude::*;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::path::PathBuf;
-use std::{cell::Cell, time::Duration};
+use std::{
+    cell::{Cell, OnceCell},
+    time::Duration,
+};
 use std::{fs, fs::File};
 
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult};
@@ -10,12 +13,15 @@ use socket2::{Domain, Protocol, SockAddr, Socket, Type};
 
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, define_class, msg_send, rc::Retained, sel};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSMenu, NSMenuItem, NSStatusBar,
-    NSStatusBarButton, NSVariableStatusItemLength,
+    NSApplication, NSApplicationActivationPolicy, NSControlStateValueOff, NSControlStateValueOn,
+    NSMenu, NSMenuItem, NSStatusBar, NSStatusBarButton, NSVariableStatusItemLength,
 };
+use objc2_core_graphics::{CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
 
 use inputbox::InputBox;
+
+mod ambilight;
 
 const COLORS: [(u8, u8, u8); 9] = [
     (255, 0, 0),     // 0 Red
@@ -129,6 +135,7 @@ impl BulbController {
 struct Ivars {
     bulb: BulbController,
     button: Retained<NSStatusBarButton>,
+    ambi_item: OnceCell<Retained<NSMenuItem>>,
 }
 
 define_class!(
@@ -137,13 +144,25 @@ define_class!(
     struct MenuHandler;
 
     impl MenuHandler {
-        #[unsafe(method(Hello:))]
-        fn say_hello(&self, _sender: &NSMenuItem) {
-            println!("Hello, world!");
+        #[unsafe(method(toggleAmbilight:))]
+        fn toggle_ambilight(&self, sender: &NSMenuItem) {
+            if ambilight::is_running() {
+                self.stop_ambilight();
+                return;
+            }
+            if !CGPreflightScreenCaptureAccess() {
+                CGRequestScreenCaptureAccess();
+                rfd_warning("Allow Screen Recording for this app in System Settings, then try again.");
+                return;
+            }
+            self.ensure_on();
+            ambilight::start(self.ivars().bulb.ip.clone());
+            sender.setState(NSControlStateValueOn);
         }
 
         #[unsafe(method(setColor:))]
         fn set_color(&self, sender: &NSMenuItem) {
+            self.stop_ambilight();
             match sender.tag() {
                 0..=8 => {
                     self.ensure_on();
@@ -197,11 +216,18 @@ define_class!(
 
 impl MenuHandler {
     fn new(bulb: BulbController, button: Retained<NSStatusBarButton>) -> Retained<Self> {
-        let this = Self::alloc().set_ivars(Ivars { bulb, button });
+        let this = Self::alloc().set_ivars(Ivars {
+            bulb,
+            button,
+            ambi_item: OnceCell::new(),
+        });
         unsafe { msg_send![super(this), init] }
     }
 
     fn power(&self, on: bool) {
+        if !on {
+            self.stop_ambilight();
+        }
         self.ivars().bulb.turn(on);
         self.ivars()
             .button
@@ -211,6 +237,13 @@ impl MenuHandler {
     fn ensure_on(&self) {
         if !self.ivars().bulb.is_on.get() {
             self.power(true);
+        }
+    }
+
+    fn stop_ambilight(&self) {
+        ambilight::stop();
+        if let Some(item) = self.ivars().ambi_item.get() {
+            item.setState(NSControlStateValueOff);
         }
     }
 }
@@ -322,7 +355,7 @@ fn main() {
         ("Off", Some(sel!(turnOff:)), true),
         ("Color", None, false),
         ("Brightness", None, false),
-        ("Ambilight", Some(sel!(Hello:)), true),
+        ("Ambilight", Some(sel!(toggleAmbilight:)), true),
         ("Quit", Some(sel!(terminate:)), false),
     ];
 
@@ -355,6 +388,10 @@ fn main() {
 
         if use_handler {
             unsafe { item.setTarget(Some(&*handler)) };
+        }
+
+        if title == "Ambilight" {
+            let _ = handler.ivars().ambi_item.set(item.clone());
         }
 
         if matches!(title, "Off" | "Brightness") {
