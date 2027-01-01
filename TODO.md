@@ -51,6 +51,8 @@
 
 - [x] Ambilight
 
+- [x] Get current state of lamp when starting the app
+
 ---
 
 ## Readme

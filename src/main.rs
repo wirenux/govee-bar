@@ -130,6 +130,21 @@ impl BulbController {
             _ => Err("Please enter exactly 3 values, e.g. 255,0,200".into()),
         }
     }
+
+    fn get_status(&self) -> Option<bool> {
+        let receiver = UdpSocket::bind("0.0.0.0:4002").ok()?;
+        receiver
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .ok()?;
+
+        self.send("devStatus", "{}");
+
+        let mut buf = [0u8; 4096];
+        let (n, _) = receiver.recv_from(&mut buf).ok()?;
+
+        let reply: serde_json::Value = serde_json::from_slice(&buf[..n]).ok()?;
+        reply["msg"]["data"]["onOff"].as_u64().map(|v| v == 1)
+    }
 }
 
 struct Ivars {
@@ -343,6 +358,12 @@ fn main() {
             return;
         }
     };
+
+    if let Some(on) = bulb.get_status() {
+        bulb.is_on.set(on);
+        button.setTitle(&NSString::from_str(if on { "💡" } else { "🌑" }));
+    }
+
     let handler = MenuHandler::new(bulb, button.clone());
 
     let menu = NSMenu::new(mtm);
