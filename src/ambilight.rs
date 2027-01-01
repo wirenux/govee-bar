@@ -22,7 +22,7 @@ use objc2_screen_capture_kit::{
     SCStreamOutputType,
 };
 
-const GRID_W: usize = 32;
+const GRID_W: usize = 16;
 const FPS: i64 = 10;
 const ALPHA: f32 = 0.4;
 const MIN_DELTA: i16 = 3;
