@@ -61,6 +61,8 @@ you need to enable wifi for the light in the govee app + computer need to be on 
 
 buble listen on port `4003`
 
+whole app is 2MB and use ~50MB of ram
+
 Sources: 
 
 - https://www.peterarsenault.industries/posts/macos-status-bar-apps/part01/
