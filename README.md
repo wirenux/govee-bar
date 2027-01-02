@@ -97,7 +97,7 @@ cargo run --release
 
 ### Credits ₍^. .^₎⟆
 
-his project is created by [@wirenux](https://github.com/wirenux) in [Rust](https://rust-lang.org/), using [objc2](https://docs.rs/objc2/), [block2](https://docs.rs/block2), [dispatch2](https://docs.rs/dispatch2), [inputbox](https://docs.rs/inputbox), [rfd](https://docs.rs/rfd/latest/rfd/), [socket2](https://docs.rs/socket2), [if-addrs](https://docs.rs/if-addrs) and [serde_json](https://docs.rs/serde_json).
+This project is created by [@wirenux](https://github.com/wirenux) in [Rust](https://rust-lang.org/), using [objc2](https://docs.rs/objc2/), [block2](https://docs.rs/block2), [dispatch2](https://docs.rs/dispatch2), [inputbox](https://docs.rs/inputbox), [rfd](https://docs.rs/rfd/latest/rfd/), [socket2](https://docs.rs/socket2), [if-addrs](https://docs.rs/if-addrs) and [serde_json](https://docs.rs/serde_json).
 
 Logo created by [@wirenux](https://github.com/wirenux) (using [Icon Composer](https://developer.apple.com/icon-composer/) and [Font Awesome](https://fontawesome.com/icons/classic/solid/lightbulb))
 
